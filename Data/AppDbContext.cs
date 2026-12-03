@@ -1,6 +1,11 @@
-﻿namespace PayShield;
+﻿using Microsoft.EntityFrameworkCore;
+using PayShield.Models.Entities;
 
-public class AppDbContext
+namespace PayShield.Data;
+
+public class AppDbContext : DbContext
 {
-
+    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
+    {
+    }
 }
