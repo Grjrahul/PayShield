@@ -14,4 +14,3 @@ public record TransactionListItemDto
     public int RiskScore { get; init; }
     public DateTime CreatedAt { get; init; }
 }
-
