@@ -6,57 +6,109 @@
     ViewData["Title"] = $"Audit — {Model.TransactionRef}";
     var badgeClass = Model.Status switch
     {
-        TransactionStatus.Success => "bg-success",
-        TransactionStatus.Flagged => "bg-warning text-dark",
-        TransactionStatus.Blocked => "bg-danger",
-        _ => "bg-secondary"
+        TransactionStatus.Success => "ps-badge-success",
+        TransactionStatus.Flagged => "ps-badge-flagged",
+        TransactionStatus.Blocked => "ps-badge-blocked",
+        _ => "ps-badge-neutral"
     };
-    var barClass = Model.RiskScore >= 80 ? "bg-danger" : Model.RiskScore >= 50 ? "bg-warning" : "bg-success";
+    var strokeColor = Model.RiskScore >= 80 ? "#ef4444" : Model.RiskScore >= 50 ? "#f59e0b" : "#10b981";
+    var dashOffset = 283 - (283 * Model.RiskScore / 100);
 }
 
-<div class="container py-4" style="max-width: 850px;">
-    <div class="mb-3">
-        <a asp-action="Index" class="btn btn-sm btn-outline-secondary">&larr; Back to Dashboard</a>
+<div class="container py-4" style="max-width: 900px;">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <a asp-action="Index" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+            <i class="bi bi-arrow-left me-1"></i> Back to Ledger
+        </a>
+        <span class="text-muted small font-mono">AUDIT RECORD #@Model.Id</span>
     </div>
 
-    <div class="card border-0 shadow-sm">
-        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-            <div>
-                <small class="text-muted d-block">Transaction Reference</small>
-                <h4 class="font-monospace fw-bold mb-0">@Model.TransactionRef</h4>
+    <div class="ps-card overflow-hidden">
+        <!-- Dark Header Banner -->
+        <div class="p-4 text-white" style="background: linear-gradient(135deg, #0b1120 0%, #1e293b 100%);">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <span class="text-uppercase small text-info fw-bold" style="letter-spacing: 0.08em;">Transaction Reference</span>
+                    <h3 class="font-mono fw-bold mt-1 mb-0">@Model.TransactionRef</h3>
+                </div>
+                <div class="text-end">
+                    <span class="badge rounded-pill px-3 py-2 fs-6 @badgeClass">@Model.Status</span>
+                    <div class="small text-light opacity-75 mt-1 font-mono">@Model.CreatedAt.ToString("dd MMM yyyy • HH:mm:ss") UTC</div>
+                </div>
             </div>
-            <span class="badge @badgeClass fs-6 px-3 py-2">@Model.Status</span>
         </div>
 
-        <div class="card-body p-4">
-            <div class="mb-4 p-3 bg-light rounded">
-                <div class="d-flex justify-content-between mb-1">
-                    <span class="fw-semibold">Fraud Risk Score</span>
-                    <span class="fw-bold">@Model.RiskScore / 100</span>
-                </div>
-                <div class="progress mb-2" style="height: 10px;">
-                    <div class="progress-bar @barClass" role="progressbar" style="width: @Model.RiskScore%"></div>
-                </div>
-                <small class="text-muted">
-                    <strong>Engine Remarks:</strong> @(string.IsNullOrWhiteSpace(Model.Remarks) ? "Clean transaction — no risk rules triggered." : Model.Remarks)
-                </small>
-            </div>
-
-            <div class="row g-3">
-                <div class="col-md-6">
-                    <div class="border rounded p-3 h-100">
-                        <h6 class="text-muted text-uppercase small fw-bold mb-3">Payment Summary</h6>
-                        <p class="mb-2"><strong>Amount:</strong> ₹@Model.Amount.ToString("N2")</p>
-                        <p class="mb-2"><strong>Payment Mode:</strong> @Model.PaymentMode</p>
-                        <p class="mb-0"><strong>Timestamp (UTC):</strong> @Model.CreatedAt.ToString("dd MMM yyyy, HH:mm:ss")</p>
+        <div class="p-4">
+            <!-- Risk Score Gauge & Engine Remarks -->
+            <div class="row align-items-center g-4 p-3 rounded-4 bg-light border mb-4">
+                <div class="col-auto">
+                    <div class="position-relative d-inline-flex align-items-center justify-content-center" style="width: 104px; height: 104px;">
+                        <svg width="104" height="104" viewBox="0 0 100 100" style="transform: rotate(-90deg);">
+                            <circle cx="50" cy="50" r="45" fill="none" stroke="#e2e8f0" stroke-width="9" />
+                            <circle cx="50" cy="50" r="45" fill="none" stroke="@strokeColor" stroke-width="9"
+                                    stroke-dasharray="283" stroke-dashoffset="@dashOffset" stroke-linecap="round" />
+                        </svg>
+                        <div class="position-absolute text-center">
+                            <div class="font-mono fw-bold fs-4 lh-1">@Model.RiskScore</div>
+                            <small class="text-muted" style="font-size: 0.65rem;">RISK / 100</small>
+                        </div>
                     </div>
                 </div>
+                <div class="col">
+                    <h6 class="fw-bold mb-1"><i class="bi bi-cpu me-1 text-primary"></i> Fraud Engine Evaluation</h6>
+                    <p class="mb-0 text-muted">
+                        @(string.IsNullOrWhiteSpace(Model.Remarks)
+                            ? "No anomaly rules triggered. Transaction cleared within normal behavioral thresholds."
+                            : Model.Remarks)
+                    </p>
+                </div>
+            </div>
+
+            <!-- Two-Column Details -->
+            <div class="row g-4">
                 <div class="col-md-6">
-                    <div class="border rounded p-3 h-100">
-                        <h6 class="text-muted text-uppercase small fw-bold mb-3">Wallet &amp; Merchant</h6>
-                        <p class="mb-2"><strong>Wallet:</strong> <span class="font-monospace">@Model.WalletNumber</span> (@Model.HolderName)</p>
-                        <p class="mb-2"><strong>Merchant:</strong> @Model.BusinessName (@Model.MerchantCode - @Model.Category)</p>
-                        <p class="mb-0"><strong>Merchant Risk Tier:</strong> @Model.MerchantRiskTier</p>
+                    <div class="border rounded-4 p-3 h-100">
+                        <div class="text-muted small fw-bold text-uppercase mb-3">
+                            <i class="bi bi-receipt me-1"></i> Settlement &amp; Channel
+                        </div>
+                        <div class="d-flex justify-content-between py-2 border-bottom">
+                            <span class="text-muted">Amount</span>
+                            <span class="font-mono fw-bold fs-5">₹@Model.Amount.ToString("N2")</span>
+                        </div>
+                        <div class="d-flex justify-content-between py-2 border-bottom">
+                            <span class="text-muted">Payment Mode</span>
+                            <span class="fw-semibold">@Model.PaymentMode</span>
+                        </div>
+                        <div class="d-flex justify-content-between py-2">
+                            <span class="text-muted">Wallet Deduction</span>
+                            <span class="fw-semibold @(Model.Status == TransactionStatus.Blocked ? "text-danger" : "text-success")">
+                                @(Model.Status == TransactionStatus.Blocked ? "₹0.00 (Blocked)" : $"₹{Model.Amount:N2} Debited")
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="border rounded-4 p-3 h-100">
+                        <div class="text-muted small fw-bold text-uppercase mb-3">
+                            <i class="bi bi-person-badge me-1"></i> Counterparty Entities
+                        </div>
+                        <div class="d-flex justify-content-between py-2 border-bottom">
+                            <span class="text-muted">Customer</span>
+                            <span class="fw-semibold">@Model.HolderName</span>
+                        </div>
+                        <div class="d-flex justify-content-between py-2 border-bottom">
+                            <span class="text-muted">Wallet ID</span>
+                            <span class="font-mono fw-semibold">@Model.WalletNumber</span>
+                        </div>
+                        <div class="d-flex justify-content-between py-2 border-bottom">
+                            <span class="text-muted">Merchant</span>
+                            <span class="fw-semibold text-end">@Model.BusinessName <small class="text-muted">(@Model.MerchantCode)</small></span>
+                        </div>
+                        <div class="d-flex justify-content-between py-2">
+                            <span class="text-muted">Category / Tier</span>
+                            <span class="fw-semibold">@Model.Category • <span class="badge bg-dark">@Model.MerchantRiskTier Risk</span></span>
+                        </div>
                     </div>
                 </div>
             </div>

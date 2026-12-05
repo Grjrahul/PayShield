@@ -1,79 +1,243 @@
-﻿@using PayShield.Models.DTOs
+﻿@using System.Globalization
+@using PayShield.Models.DTOs
 @using PayShield.Models.Entities
 @using PayShield.Models.Enums
 @model CreatePaymentRequestDto
 
 @{
-    ViewData["Title"] = "Simulate New Payment";
+    ViewData["Title"] = "Simulate Live Payment";
     var wallets = ViewBag.Wallets as IReadOnlyList<CustomerWallet> ?? [];
     var merchants = ViewBag.Merchants as IReadOnlyList<Merchant> ?? [];
 }
 
-<div class="container py-4" style="max-width: 680px;">
+<div class="container py-4" style="max-width: 1040px;">
     <div class="mb-3">
-        <a asp-action="Index" class="btn btn-sm btn-outline-secondary">&larr; Back to Dashboard</a>
+        <a asp-action="Index" class="btn btn-sm btn-outline-secondary rounded-pill px-3">
+            <i class="bi bi-arrow-left me-1"></i> Back to Dashboard
+        </a>
     </div>
 
-    <div class="card border-0 shadow-sm">
-        <div class="card-header bg-white py-3">
-            <h4 class="fw-bold mb-0">Simulate Live Payment</h4>
-            <small class="text-muted">Transactions are evaluated in real time by the PayShield Fraud Risk Engine</small>
+    <div class="row g-4">
+        <!-- Left: Payment Form -->
+        <div class="col-lg-7">
+            <div class="ps-card p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h4 class="fw-bold mb-1">Simulate Live Payment</h4>
+                        <p class="text-muted small mb-0">Test atomic wallet deduction &amp; real-time fraud rules</p>
+                    </div>
+                </div>
+
+                <!-- 1-Click Scenario Presets -->
+                <div class="mb-4">
+                    <div class="small fw-bold text-muted mb-2">Quick Test Scenarios:</div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-success rounded-pill" onclick="applyPreset('safe')">
+                            <i class="bi bi-check-circle me-1"></i> Safe UPI (₹1,500)
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-warning rounded-pill" onclick="applyPreset('flagged')">
+                            <i class="bi bi-exclamation-triangle me-1"></i> Flagged Card (₹30,000)
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-danger rounded-pill" onclick="applyPreset('blocked')">
+                            <i class="bi bi-slash-circle me-1"></i> Auto-Block High Risk (₹60,000)
+                        </button>
+                    </div>
+                </div>
+
+                <form asp-action="Create" method="post" id="paymentForm">
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="CustomerWalletId" class="form-label fw-semibold">Source Customer Wallet</label>
+                        <select asp-for="CustomerWalletId" id="walletSelect" class="form-select" required>
+                            <option value="" data-balance="0" data-limit="0">-- Select Active Wallet --</option>
+                            @foreach (var w in wallets)
+                            {
+                                <option value="@w.Id"
+                                        data-balance="@w.Balance.ToString(CultureInfo.InvariantCulture)"
+                                        data-limit="@w.DailyLimit.ToString(CultureInfo.InvariantCulture)">
+                                    @w.WalletNumber — Bal: ₹@w.Balance.ToString("N2") (Limit: ₹@w.DailyLimit.ToString("N0"))
+                                </option>
+                            }
+                        </select>
+                        <span asp-validation-for="CustomerWalletId" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="MerchantId" class="form-label fw-semibold">Destination Merchant</label>
+                        <select asp-for="MerchantId" id="merchantSelect" class="form-select" required>
+                            <option value="" data-risk="Low">-- Select Active Merchant --</option>
+                            @foreach (var m in merchants)
+                            {
+                                <option value="@m.Id" data-risk="@m.RiskTier">
+                                    @m.BusinessName (@m.Category — @m.RiskTier Risk)
+                                </option>
+                            }
+                        </select>
+                        <span asp-validation-for="MerchantId" class="text-danger small"></span>
+                    </div>
+
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <label asp-for="Amount" class="form-label fw-semibold">Amount (INR)</label>
+                            <div class="input-group">
+                                <span class="input-group-text fw-bold">₹</span>
+                                <input asp-for="Amount" id="amountInput" type="number" step="0.01" min="1" class="form-control font-mono fw-bold" placeholder="5000" required />
+                            </div>
+                            <span asp-validation-for="Amount" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="PaymentMode" class="form-label fw-semibold">Payment Mode</label>
+                            <select asp-for="PaymentMode" id="modeSelect" asp-items="Html.GetEnumSelectList<PaymentMode>()" class="form-select"></select>
+                            <span asp-validation-for="PaymentMode" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-ps-primary px-4 py-2 flex-grow-1">
+                            <i class="bi bi-shield-lock-fill me-1"></i> Execute Atomic Payment
+                        </button>
+                        <a asp-action="Index" class="btn btn-outline-secondary px-3 py-2">Cancel</a>
+                    </div>
+                </form>
+            </div>
         </div>
 
-        <div class="card-body p-4">
-            <form asp-action="Create" method="post">
-                <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
-
-                <div class="mb-3">
-                    <label asp-for="CustomerWalletId" class="form-label fw-semibold">Source Customer Wallet</label>
-                    <select asp-for="CustomerWalletId" class="form-select" required>
-                        <option value="">-- Select Active Wallet --</option>
-                        @foreach (var w in wallets)
-                        {
-                            <option value="@w.Id">@w.WalletNumber — Balance: ₹@w.Balance.ToString("N2") (Limit: ₹@w.DailyLimit.ToString("N0"))</option>
-                        }
-                    </select>
-                    <span asp-validation-for="CustomerWalletId" class="text-danger small"></span>
-                </div>
-
-                <div class="mb-3">
-                    <label asp-for="MerchantId" class="form-label fw-semibold">Destination Merchant</label>
-                    <select asp-for="MerchantId" class="form-select" required>
-                        <option value="">-- Select Active Merchant --</option>
-                        @foreach (var m in merchants)
-                        {
-                            <option value="@m.Id">@m.BusinessName (Risk Tier: @m.RiskTier)</option>
-                        }
-                    </select>
-                    <span asp-validation-for="MerchantId" class="text-danger small"></span>
-                </div>
-
-                <div class="row g-3 mb-3">
-                    <div class="col-md-6">
-                        <label asp-for="Amount" class="form-label fw-semibold">Amount (INR)</label>
-                        <input asp-for="Amount" type="number" step="0.01" min="1" class="form-control" placeholder="e.g. 5000" required />
-                        <span asp-validation-for="Amount" class="text-danger small"></span>
+        <!-- Right: Live Real-Time Fraud Risk Preview -->
+        <div class="col-lg-5">
+            <div class="ps-simulator-box p-4 h-100 d-flex flex-column justify-content-between">
+                <div>
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <span class="text-uppercase small fw-bold text-info" style="letter-spacing: 0.08em;">
+                            <i class="bi bi-cpu-fill me-1"></i> Live Risk Preview
+                        </span>
+                        <span id="simOutcomeBadge" class="badge bg-success px-3 py-1">READY</span>
                     </div>
-                    <div class="col-md-6">
-                        <label asp-for="PaymentMode" class="form-label fw-semibold">Payment Mode</label>
-                        <select asp-for="PaymentMode" asp-items="Html.GetEnumSelectList<PaymentMode>()" class="form-select"></select>
-                        <span asp-validation-for="PaymentMode" class="text-danger small"></span>
+
+                    <div class="text-center my-4 py-3 rounded-4" style="background: rgba(255,255,255,0.04);">
+                        <div class="display-4 font-mono fw-bold" id="simScoreText">10</div>
+                        <div class="small text-secondary">PREDICTED FRAUD SCORE (0–100)</div>
+                        <div class="progress mx-4 mt-3" style="height: 8px; background: rgba(255,255,255,0.12);">
+                            <div id="simScoreBar" class="progress-bar bg-success" style="width: 10%; transition: width 0.25s ease;"></div>
+                        </div>
                     </div>
+
+                    <div class="small fw-bold text-secondary text-uppercase mb-2">Triggered Risk Factors</div>
+                    <ul id="simReasonsList" class="list-unstyled small mb-0 d-flex flex-column gap-2">
+                        <li class="text-light opacity-75"><i class="bi bi-check2-circle text-success me-2"></i>Base baseline score (+10)</li>
+                    </ul>
                 </div>
 
-                <div class="alert alert-light border small text-muted mb-4">
-                    <strong>Fraud Scoring Rules:</strong> Score &ge; 80 = <strong>Auto-Blocked</strong> (no funds deducted) | 50–79 = <strong>Flagged</strong> | &lt; 50 = <strong>Success</strong>.
+                <div class="mt-4 pt-3 border-top border-secondary border-opacity-25 small text-secondary">
+                    <div><strong class="text-light">Thresholds:</strong> &lt;50 Approve • 50–79 Flag • &ge;80 Auto-Block</div>
                 </div>
-
-                <div class="d-flex gap-2">
-                    <button type="submit" class="btn btn-primary px-4 fw-semibold">Process Payment</button>
-                    <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
-                </div>
-            </form>
+            </div>
         </div>
     </div>
 </div>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script>
+        const walletSelect = document.getElementById('walletSelect');
+        const merchantSelect = document.getElementById('merchantSelect');
+        const amountInput = document.getElementById('amountInput');
+        const modeSelect = document.getElementById('modeSelect');
+
+        function updateRiskPreview() {
+            const wOpt = walletSelect.options[walletSelect.selectedIndex];
+            const mOpt = merchantSelect.options[merchantSelect.selectedIndex];
+            const dailyLimit = parseFloat(wOpt?.dataset?.limit || '0');
+            const riskTier = mOpt?.dataset?.risk || 'Low';
+            const amount = parseFloat(amountInput.value || '0');
+            const modeText = modeSelect.options[modeSelect.selectedIndex]?.text || '';
+
+            let score = 10;
+            const reasons = ['Base baseline score (+10)'];
+
+            if (riskTier === 'High') {
+                score += 35;
+                reasons.push('High-risk merchant tier (+35)');
+            } else if (riskTier === 'Medium') {
+                score += 15;
+                reasons.push('Medium-risk merchant tier (+15)');
+            }
+
+            if (amount >= 50000) {
+                score += 35;
+                reasons.push('High-value transaction >= ₹50,000 (+35)');
+            } else if (dailyLimit > 0 && amount >= dailyLimit * 0.80) {
+                score += 20;
+                reasons.push('Exceeds 80% of daily wallet limit (+20)');
+            }
+
+            if (modeText.toLowerCase().includes('card') && amount >= 25000) {
+                score += 15;
+                reasons.push('High-value card payment >= ₹25,000 (+15)');
+            }
+
+            score = Math.min(100, Math.max(0, score));
+
+            const scoreText = document.getElementById('simScoreText');
+            const scoreBar = document.getElementById('simScoreBar');
+            const badge = document.getElementById('simOutcomeBadge');
+            const list = document.getElementById('simReasonsList');
+
+            scoreText.textContent = score;
+            scoreBar.style.width = score + '%';
+
+            if (score >= 80) {
+                scoreBar.className = 'progress-bar bg-danger';
+                badge.className = 'badge bg-danger px-3 py-1';
+                badge.textContent = 'WILL AUTO-BLOCK';
+            } else if (score >= 50) {
+                scoreBar.className = 'progress-bar bg-warning text-dark';
+                badge.className = 'badge bg-warning text-dark px-3 py-1';
+                badge.textContent = 'WILL FLAG FOR REVIEW';
+            } else {
+                scoreBar.className = 'progress-bar bg-success';
+                badge.className = 'badge bg-success px-3 py-1';
+                badge.textContent = 'WILL APPROVE';
+            }
+
+            list.innerHTML = reasons.map(r =>
+                `<li class="text-light"><i class="bi bi-dot text-info me-1"></i>${r}</li>`
+            ).join('');
+        }
+
+        function selectOptionByText(selectEl, keyword) {
+            for (let i = 0; i < selectEl.options.length; i++) {
+                if (selectEl.options[i].text.toLowerCase().includes(keyword.toLowerCase())) {
+                    selectEl.selectedIndex = i;
+                    return;
+                }
+            }
+        }
+
+        function applyPreset(type) {
+            if (walletSelect.options.length > 1 && walletSelect.selectedIndex === 0) {
+                walletSelect.selectedIndex = 1;
+            }
+            if (type === 'safe') {
+                selectOptionByText(merchantSelect, 'Low Risk');
+                selectOptionByText(modeSelect, 'UPI');
+                amountInput.value = 1500;
+            } else if (type === 'flagged') {
+                selectOptionByText(merchantSelect, 'Medium Risk');
+                selectOptionByText(modeSelect, 'Card');
+                amountInput.value = 30000;
+            } else if (type === 'blocked') {
+                selectOptionByText(merchantSelect, 'High Risk');
+                selectOptionByText(modeSelect, 'Card');
+                amountInput.value = 60000;
+            }
+            updateRiskPreview();
+        }
+
+        [walletSelect, merchantSelect, amountInput, modeSelect].forEach(el => {
+            el.addEventListener('input', updateRiskPreview);
+            el.addEventListener('change', updateRiskPreview);
+        });
+        updateRiskPreview();
+    </script>
 }

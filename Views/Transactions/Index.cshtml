@@ -3,7 +3,7 @@
 @model IReadOnlyList<TransactionListItemDto>
 
 @{
-    ViewData["Title"] = "PayShield — Fraud & Ledger Dashboard";
+    ViewData["Title"] = "Fraud & Ledger Monitor";
     var metrics = ViewBag.Metrics as DashboardMetricsDto ?? new DashboardMetricsDto();
     TransactionStatus? selectedStatus = ViewBag.SelectedStatus;
     PaymentMode? selectedPaymentMode = ViewBag.SelectedPaymentMode;
@@ -14,131 +14,199 @@
     int totalPages = ViewBag.TotalPages ?? 1;
 }
 
-<div class="container-fluid py-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
+<div class="container-fluid px-4 py-4">
+    <!-- Top Hero Bar -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div>
-            <h2 class="fw-bold mb-0">PayShield Ledger &amp; Fraud Monitor</h2>
-            <small class="text-muted">Real-time transaction risk scoring across @totalCount.ToString("N0") matching records</small>
+            <h3 class="fw-extrabold mb-1" style="letter-spacing: -0.02em;">Transaction &amp; Fraud Intelligence</h3>
+            <p class="text-muted mb-0 small">
+                Monitoring <strong class="text-dark">@totalCount.ToString("N0")</strong> matching ledger entries with real-time atomic risk scoring
+            </p>
         </div>
-        <a asp-action="Create" class="btn btn-primary fw-semibold">
-            + Simulate New Payment
-        </a>
+
+        <!-- Quick Status Filter Pills -->
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <a asp-action="Index" asp-route-paymentMode="@selectedPaymentMode" asp-route-searchRef="@searchRef" asp-route-pageSize="@pageSize"
+               class="ps-filter-pill @(selectedStatus == null ? "active" : "")">
+                All Activity
+            </a>
+            <a asp-action="Index" asp-route-status="@TransactionStatus.Success" asp-route-paymentMode="@selectedPaymentMode" asp-route-searchRef="@searchRef" asp-route-pageSize="@pageSize"
+               class="ps-filter-pill @(selectedStatus == TransactionStatus.Success ? "active" : "")">
+                <i class="bi bi-check-circle-fill text-success me-1"></i> Success
+            </a>
+            <a asp-action="Index" asp-route-status="@TransactionStatus.Flagged" asp-route-paymentMode="@selectedPaymentMode" asp-route-searchRef="@searchRef" asp-route-pageSize="@pageSize"
+               class="ps-filter-pill @(selectedStatus == TransactionStatus.Flagged ? "active" : "")">
+                <i class="bi bi-exclamation-triangle-fill text-warning me-1"></i> Flagged
+            </a>
+            <a asp-action="Index" asp-route-status="@TransactionStatus.Blocked" asp-route-paymentMode="@selectedPaymentMode" asp-route-searchRef="@searchRef" asp-route-pageSize="@pageSize"
+               class="ps-filter-pill @(selectedStatus == TransactionStatus.Blocked ? "active" : "")">
+                <i class="bi bi-slash-circle-fill text-danger me-1"></i> Blocked
+            </a>
+        </div>
     </div>
 
+    <!-- PRG One-Time Alert Banner -->
     @if (TempData["PaymentAlert"] is string alertMessage)
     {
         var alertStatus = TempData["PaymentStatus"]?.ToString();
-        var alertClass = alertStatus switch
+        var (alertClass, iconClass) = alertStatus switch
         {
-            "Blocked" => "alert-danger",
-            "Flagged" => "alert-warning",
-            _ => "alert-success"
+            "Blocked" => ("alert-danger border-danger", "bi-shield-x"),
+            "Flagged" => ("alert-warning border-warning", "bi-exclamation-diamond"),
+            _ => ("alert-success border-success", "bi-shield-check")
         };
-        <div class="alert @alertClass alert-dismissible fade show" role="alert">
-            <strong>@alertMessage</strong>
+        <div class="alert @alertClass border-start border-4 shadow-sm d-flex align-items-center justify-content-between fade show mb-4" role="alert">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi @iconClass fs-4"></i>
+                <div>
+                    <div class="fw-bold">Fraud Engine Decision</div>
+                    <div>@alertMessage</div>
+                </div>
+            </div>
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     }
 
+    <!-- 5 KPI Metric Cards -->
     <div class="row g-3 mb-4">
-        <div class="col-md">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Total Transactions</div>
-                    <h4 class="fw-bold mb-0">@metrics.TotalTransactions.ToString("N0")</h4>
+        <div class="col-12 col-sm-6 col-xl">
+            <div class="ps-card ps-kpi-card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="text-muted small fw-semibold">Total Transactions</div>
+                        <h4 class="fw-bold mt-1 mb-0 font-mono">@metrics.TotalTransactions.ToString("N0")</h4>
+                    </div>
+                    <div class="ps-kpi-icon bg-primary bg-opacity-10 text-primary">
+                        <i class="bi bi-activity"></i>
+                    </div>
                 </div>
             </div>
         </div>
-        <div class="col-md">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Total Volume</div>
-                    <h4 class="fw-bold mb-0">₹@metrics.TotalVolume.ToString("N2")</h4>
+
+        <div class="col-12 col-sm-6 col-xl">
+            <div class="ps-card ps-kpi-card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="text-muted small fw-semibold">Processed Volume</div>
+                        <h4 class="fw-bold mt-1 mb-0 font-mono">₹@metrics.TotalVolume.ToString("N0")</h4>
+                    </div>
+                    <div class="ps-kpi-icon bg-info bg-opacity-10 text-info">
+                        <i class="bi bi-currency-rupee"></i>
+                    </div>
                 </div>
             </div>
         </div>
-        <div class="col-md">
-            <div class="card border-0 shadow-sm h-100 border-start border-warning border-4">
-                <div class="card-body">
-                    <div class="text-muted small">Flagged for Review</div>
-                    <h4 class="fw-bold text-warning mb-0">@metrics.FlaggedCount.ToString("N0")</h4>
+
+        <div class="col-12 col-sm-6 col-xl">
+            <div class="ps-card ps-kpi-card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="text-muted small fw-semibold">Flagged Review</div>
+                        <h4 class="fw-bold text-warning mt-1 mb-0 font-mono">@metrics.FlaggedCount.ToString("N0")</h4>
+                    </div>
+                    <div class="ps-kpi-icon bg-warning bg-opacity-10 text-warning">
+                        <i class="bi bi-flag-fill"></i>
+                    </div>
                 </div>
             </div>
         </div>
-        <div class="col-md">
-            <div class="card border-0 shadow-sm h-100 border-start border-danger border-4">
-                <div class="card-body">
-                    <div class="text-muted small">Auto-Blocked</div>
-                    <h4 class="fw-bold text-danger mb-0">@metrics.BlockedCount.ToString("N0")</h4>
+
+        <div class="col-12 col-sm-6 col-xl">
+            <div class="ps-card ps-kpi-card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="text-muted small fw-semibold">Auto-Blocked</div>
+                        <h4 class="fw-bold text-danger mt-1 mb-0 font-mono">@metrics.BlockedCount.ToString("N0")</h4>
+                    </div>
+                    <div class="ps-kpi-icon bg-danger bg-opacity-10 text-danger">
+                        <i class="bi bi-shield-slash-fill"></i>
+                    </div>
                 </div>
             </div>
         </div>
-        <div class="col-md">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Avg Risk Score</div>
-                    <h4 class="fw-bold mb-0">@metrics.AverageRiskScore.ToString("F1") / 100</h4>
+
+        <div class="col-12 col-sm-6 col-xl">
+            <div class="ps-card ps-kpi-card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <div class="text-muted small fw-semibold">Avg Risk Score</div>
+                        <h4 class="fw-bold mt-1 mb-0 font-mono">@metrics.AverageRiskScore.ToString("F1") <small class="text-muted fs-6">/100</small></h4>
+                    </div>
+                    <div class="ps-kpi-icon bg-success bg-opacity-10 text-success">
+                        <i class="bi bi-speedometer2"></i>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <form method="get" asp-action="Index" class="card border-0 shadow-sm mb-4">
-        <div class="card-body">
-            <div class="row g-3 align-items-end">
-                <div class="col-md-3">
-                    <label class="form-label small fw-semibold">Status</label>
-                    <select name="status" class="form-select">
-                        <option value="">All Statuses</option>
-                        @foreach (var s in Enum.GetValues<TransactionStatus>())
-                        {
-                            <option value="@s" selected="@(selectedStatus == s)">@s</option>
-                        }
-                    </select>
+    <!-- Advanced Search & Filter Bar -->
+    <form method="get" asp-action="Index" class="ps-card p-3 mb-4">
+        <input type="hidden" name="pageSize" value="@pageSize" />
+        <div class="row g-3 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small fw-bold text-muted mb-1">Transaction Status</label>
+                <select name="status" class="form-select">
+                    <option value="">All Statuses</option>
+                    @foreach (var s in Enum.GetValues<TransactionStatus>())
+                    {
+                        <option value="@s" selected="@(selectedStatus == s)">@s</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-bold text-muted mb-1">Payment Channel</label>
+                <select name="paymentMode" class="form-select">
+                    <option value="">All Payment Modes</option>
+                    @foreach (var m in Enum.GetValues<PaymentMode>())
+                    {
+                        <option value="@m" selected="@(selectedPaymentMode == m)">@m</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-bold text-muted mb-1">Reference ID (Index Prefix Search)</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-white text-muted"><i class="bi bi-search"></i></span>
+                    <input type="text" name="searchRef" value="@searchRef" class="form-control font-mono" placeholder="TXN-2026..." />
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label small fw-semibold">Payment Mode</label>
-                    <select name="paymentMode" class="form-select">
-                        <option value="">All Modes</option>
-                        @foreach (var m in Enum.GetValues<PaymentMode>())
-                        {
-                            <option value="@m" selected="@(selectedPaymentMode == m)">@m</option>
-                        }
-                    </select>
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label small fw-semibold">Transaction Ref (Prefix Search)</label>
-                    <input type="text" name="searchRef" value="@searchRef" class="form-control" placeholder="e.g. TXN-2026..." />
-                </div>
-                <div class="col-md-2 d-flex gap-2">
-                    <button type="submit" class="btn btn-dark w-100">Filter</button>
-                    <a asp-action="Index" class="btn btn-outline-secondary">Reset</a>
-                </div>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-dark fw-semibold w-100">
+                    <i class="bi bi-sliders me-1"></i> Apply
+                </button>
+                <a asp-action="Index" class="btn btn-outline-secondary" title="Reset Filters">
+                    <i class="bi bi-arrow-counterclockwise"></i>
+                </a>
             </div>
         </div>
     </form>
 
-    <div class="card border-0 shadow-sm">
+    <!-- Main Ledger Table -->
+    <div class="ps-card overflow-hidden">
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
+            <table class="table ps-table align-middle mb-0">
+                <thead>
                     <tr>
-                        <th>Ref ID</th>
-                        <th>Wallet</th>
+                        <th>Transaction Ref</th>
+                        <th>Customer Wallet</th>
                         <th>Merchant</th>
                         <th class="text-end">Amount</th>
-                        <th>Mode</th>
-                        <th>Risk Score</th>
+                        <th>Channel</th>
+                        <th style="min-width: 155px;">Risk Score</th>
                         <th>Status</th>
-                        <th>Created (UTC)</th>
-                        <th></th>
+                        <th>Timestamp (UTC)</th>
+                        <th class="text-end">Audit</th>
                     </tr>
                 </thead>
                 <tbody>
                     @if (Model.Count == 0)
                     {
                         <tr>
-                            <td colspan="9" class="text-center py-4 text-muted">No transactions found matching your filters.</td>
+                            <td colspan="9" class="text-center py-5">
+                                <i class="bi bi-inbox fs-1 text-muted d-block mb-2"></i>
+                                <span class="text-muted fw-medium">No transactions match your current filter criteria.</span>
+                            </td>
                         </tr>
                     }
                     else
@@ -147,27 +215,51 @@
                         {
                             var badgeClass = item.Status switch
                             {
-                                TransactionStatus.Success => "bg-success",
-                                TransactionStatus.Flagged => "bg-warning text-dark",
-                                TransactionStatus.Blocked => "bg-danger",
-                                _ => "bg-secondary"
+                                TransactionStatus.Success => "ps-badge-success",
+                                TransactionStatus.Flagged => "ps-badge-flagged",
+                                TransactionStatus.Blocked => "ps-badge-blocked",
+                                _ => "ps-badge-neutral"
+                            };
+                            var barColor = item.RiskScore >= 80 ? "bg-danger" : item.RiskScore >= 50 ? "bg-warning" : "bg-success";
+                            var modeIcon = item.PaymentMode.ToString() switch
+                            {
+                                "UPI" => "bi-qr-code-scan",
+                                "Card" => "bi-credit-card",
+                                "NetBanking" => "bi-bank",
+                                _ => "bi-wallet2"
                             };
                             <tr>
-                                <td class="font-monospace fw-semibold">@item.TransactionRef</td>
-                                <td>@item.WalletNumber</td>
-                                <td>@item.MerchantName</td>
-                                <td class="text-end fw-semibold">₹@item.Amount.ToString("N2")</td>
-                                <td>@item.PaymentMode</td>
                                 <td>
-                                    <span class="fw-bold @(item.RiskScore >= 80 ? "text-danger" : item.RiskScore >= 50 ? "text-warning" : "text-success")">
-                                        @item.RiskScore / 100
+                                    <span class="font-mono fw-semibold text-dark">@item.TransactionRef</span>
+                                    <button type="button" class="ps-copy-btn ms-1" onclick="copyRef('@item.TransactionRef', this)" title="Copy Ref">
+                                        <i class="bi bi-copy"></i>
+                                    </button>
+                                </td>
+                                <td>
+                                    <span class="badge bg-light text-dark border font-mono">@item.WalletNumber</span>
+                                </td>
+                                <td class="fw-medium">@item.MerchantName</td>
+                                <td class="text-end font-mono fw-bold">₹@item.Amount.ToString("N2")</td>
+                                <td>
+                                    <span class="text-muted small fw-semibold">
+                                        <i class="bi @modeIcon me-1"></i>@item.PaymentMode
                                     </span>
                                 </td>
-                                <td><span class="badge @badgeClass">@item.Status</span></td>
-                                <td class="text-muted small">@item.CreatedAt.ToString("dd MMM yyyy HH:mm")</td>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <div class="progress flex-grow-1" style="height: 6px; background-color: #e2e8f0;">
+                                            <div class="progress-bar @barColor" style="width: @item.RiskScore%"></div>
+                                        </div>
+                                        <span class="font-mono small fw-bold" style="min-width: 34px;">@item.RiskScore</span>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="badge rounded-pill px-2.5 py-1 fw-semibold @badgeClass">@item.Status</span>
+                                </td>
+                                <td class="text-muted small font-mono">@item.CreatedAt.ToString("dd MMM yy, HH:mm")</td>
                                 <td class="text-end">
-                                    <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary">
-                                        Inspect
+                                    <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-outline-dark rounded-pill px-3">
+                                        Inspect <i class="bi bi-arrow-up-right ms-1"></i>
                                     </a>
                                 </td>
                             </tr>
@@ -177,10 +269,29 @@
             </table>
         </div>
 
-        <div class="card-footer bg-white d-flex justify-content-between align-items-center">
-            <span class="text-muted small">
-                Page <strong>@currentPage</strong> of <strong>@totalPages.ToString("N0")</strong>
-            </span>
+        <!-- Pagination & Page Size Footer -->
+        <div class="bg-white px-4 py-3 border-top d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div class="d-flex align-items-center gap-3">
+                <span class="text-muted small">
+                    Showing page <strong class="text-dark">@currentPage</strong> of <strong class="text-dark">@totalPages.ToString("N0")</strong>
+                </span>
+                <div class="d-flex align-items-center gap-1">
+                    <span class="text-muted small">Rows:</span>
+                    @foreach (var size in new[] { 10, 25, 50, 100 })
+                    {
+                        <a asp-action="Index"
+                           asp-route-status="@selectedStatus"
+                           asp-route-paymentMode="@selectedPaymentMode"
+                           asp-route-searchRef="@searchRef"
+                           asp-route-pageSize="@size"
+                           asp-route-page="1"
+                           class="btn btn-sm @(pageSize == size ? "btn-dark" : "btn-light text-muted") py-0 px-2 font-mono">
+                            @size
+                        </a>
+                    }
+                </div>
+            </div>
+
             <div class="btn-group">
                 <a asp-action="Index"
                    asp-route-status="@selectedStatus"
@@ -188,8 +299,8 @@
                    asp-route-searchRef="@searchRef"
                    asp-route-pageSize="@pageSize"
                    asp-route-page="@(currentPage - 1)"
-                   class="btn btn-sm btn-outline-secondary @(currentPage <= 1 ? "disabled" : "")">
-                    &laquo; Previous
+                   class="btn btn-sm btn-outline-secondary px-3 @(currentPage <= 1 ? "disabled" : "")">
+                    <i class="bi bi-chevron-left me-1"></i> Previous
                 </a>
                 <a asp-action="Index"
                    asp-route-status="@selectedStatus"
@@ -197,10 +308,21 @@
                    asp-route-searchRef="@searchRef"
                    asp-route-pageSize="@pageSize"
                    asp-route-page="@(currentPage + 1)"
-                   class="btn btn-sm btn-outline-secondary @(currentPage >= totalPages ? "disabled" : "")">
-                    Next &raquo;
+                   class="btn btn-sm btn-outline-secondary px-3 @(currentPage >= totalPages ? "disabled" : "")">
+                    Next <i class="bi bi-chevron-right ms-1"></i>
                 </a>
             </div>
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        function copyRef(text, btn) {
+            navigator.clipboard.writeText(text);
+            const icon = btn.querySelector('i');
+            icon.className = 'bi bi-check2 text-success';
+            setTimeout(() => { icon.className = 'bi bi-copy'; }, 1400);
+        }
+    </script>
+}
