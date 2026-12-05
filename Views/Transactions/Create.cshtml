@@ -42,7 +42,7 @@
                         <option value="">-- Select Active Merchant --</option>
                         @foreach (var m in merchants)
                         {
-                            <option value="@m.Id">@m.Name (Risk Tier: @m.RiskTier)</option>
+                            <option value="@m.Id">@m.BusinessName (Risk Tier: @m.RiskTier)</option>
                         }
                     </select>
                     <span asp-validation-for="MerchantId" class="text-danger small"></span>
