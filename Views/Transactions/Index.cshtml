@@ -1,0 +1,206 @@
+﻿@using PayShield.Models.DTOs
+@using PayShield.Models.Enums
+@model IReadOnlyList<TransactionListItemDto>
+
+@{
+    ViewData["Title"] = "PayShield — Fraud & Ledger Dashboard";
+    var metrics = ViewBag.Metrics as DashboardMetricsDto ?? new DashboardMetricsDto();
+    TransactionStatus? selectedStatus = ViewBag.SelectedStatus;
+    PaymentMode? selectedPaymentMode = ViewBag.SelectedPaymentMode;
+    string? searchRef = ViewBag.SearchRef;
+    int currentPage = ViewBag.CurrentPage ?? 1;
+    int pageSize = ViewBag.PageSize ?? 25;
+    int totalCount = ViewBag.TotalCount ?? 0;
+    int totalPages = ViewBag.TotalPages ?? 1;
+}
+
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold mb-0">PayShield Ledger &amp; Fraud Monitor</h2>
+            <small class="text-muted">Real-time transaction risk scoring across @totalCount.ToString("N0") matching records</small>
+        </div>
+        <a asp-action="Create" class="btn btn-primary fw-semibold">
+            + Simulate New Payment
+        </a>
+    </div>
+
+    @if (TempData["PaymentAlert"] is string alertMessage)
+    {
+        var alertStatus = TempData["PaymentStatus"]?.ToString();
+        var alertClass = alertStatus switch
+        {
+            "Blocked" => "alert-danger",
+            "Flagged" => "alert-warning",
+            _ => "alert-success"
+        };
+        <div class="alert @alertClass alert-dismissible fade show" role="alert">
+            <strong>@alertMessage</strong>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="row g-3 mb-4">
+        <div class="col-md">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Total Transactions</div>
+                    <h4 class="fw-bold mb-0">@metrics.TotalTransactions.ToString("N0")</h4>
+                </div>
+            </div>
+        </div>
+        <div class="col-md">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Total Volume</div>
+                    <h4 class="fw-bold mb-0">₹@metrics.TotalVolume.ToString("N2")</h4>
+                </div>
+            </div>
+        </div>
+        <div class="col-md">
+            <div class="card border-0 shadow-sm h-100 border-start border-warning border-4">
+                <div class="card-body">
+                    <div class="text-muted small">Flagged for Review</div>
+                    <h4 class="fw-bold text-warning mb-0">@metrics.FlaggedCount.ToString("N0")</h4>
+                </div>
+            </div>
+        </div>
+        <div class="col-md">
+            <div class="card border-0 shadow-sm h-100 border-start border-danger border-4">
+                <div class="card-body">
+                    <div class="text-muted small">Auto-Blocked</div>
+                    <h4 class="fw-bold text-danger mb-0">@metrics.BlockedCount.ToString("N0")</h4>
+                </div>
+            </div>
+        </div>
+        <div class="col-md">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Avg Risk Score</div>
+                    <h4 class="fw-bold mb-0">@metrics.AverageRiskScore.ToString("F1") / 100</h4>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <form method="get" asp-action="Index" class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Status</label>
+                    <select name="status" class="form-select">
+                        <option value="">All Statuses</option>
+                        @foreach (var s in Enum.GetValues<TransactionStatus>())
+                        {
+                            <option value="@s" selected="@(selectedStatus == s)">@s</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">Payment Mode</label>
+                    <select name="paymentMode" class="form-select">
+                        <option value="">All Modes</option>
+                        @foreach (var m in Enum.GetValues<PaymentMode>())
+                        {
+                            <option value="@m" selected="@(selectedPaymentMode == m)">@m</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Transaction Ref (Prefix Search)</label>
+                    <input type="text" name="searchRef" value="@searchRef" class="form-control" placeholder="e.g. TXN-2026..." />
+                </div>
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-dark w-100">Filter</button>
+                    <a asp-action="Index" class="btn btn-outline-secondary">Reset</a>
+                </div>
+            </div>
+        </div>
+    </form>
+
+    <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Ref ID</th>
+                        <th>Wallet</th>
+                        <th>Merchant</th>
+                        <th class="text-end">Amount</th>
+                        <th>Mode</th>
+                        <th>Risk Score</th>
+                        <th>Status</th>
+                        <th>Created (UTC)</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="9" class="text-center py-4 text-muted">No transactions found matching your filters.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var item in Model)
+                        {
+                            var badgeClass = item.Status switch
+                            {
+                                TransactionStatus.Success => "bg-success",
+                                TransactionStatus.Flagged => "bg-warning text-dark",
+                                TransactionStatus.Blocked => "bg-danger",
+                                _ => "bg-secondary"
+                            };
+                            <tr>
+                                <td class="font-monospace fw-semibold">@item.TransactionRef</td>
+                                <td>@item.WalletNumber</td>
+                                <td>@item.MerchantName</td>
+                                <td class="text-end fw-semibold">₹@item.Amount.ToString("N2")</td>
+                                <td>@item.PaymentMode</td>
+                                <td>
+                                    <span class="fw-bold @(item.RiskScore >= 80 ? "text-danger" : item.RiskScore >= 50 ? "text-warning" : "text-success")">
+                                        @item.RiskScore / 100
+                                    </span>
+                                </td>
+                                <td><span class="badge @badgeClass">@item.Status</span></td>
+                                <td class="text-muted small">@item.CreatedAt.ToString("dd MMM yyyy HH:mm")</td>
+                                <td class="text-end">
+                                    <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary">
+                                        Inspect
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card-footer bg-white d-flex justify-content-between align-items-center">
+            <span class="text-muted small">
+                Page <strong>@currentPage</strong> of <strong>@totalPages.ToString("N0")</strong>
+            </span>
+            <div class="btn-group">
+                <a asp-action="Index"
+                   asp-route-status="@selectedStatus"
+                   asp-route-paymentMode="@selectedPaymentMode"
+                   asp-route-searchRef="@searchRef"
+                   asp-route-pageSize="@pageSize"
+                   asp-route-page="@(currentPage - 1)"
+                   class="btn btn-sm btn-outline-secondary @(currentPage <= 1 ? "disabled" : "")">
+                    &laquo; Previous
+                </a>
+                <a asp-action="Index"
+                   asp-route-status="@selectedStatus"
+                   asp-route-paymentMode="@selectedPaymentMode"
+                   asp-route-searchRef="@searchRef"
+                   asp-route-pageSize="@pageSize"
+                   asp-route-page="@(currentPage + 1)"
+                   class="btn btn-sm btn-outline-secondary @(currentPage >= totalPages ? "disabled" : "")">
+                    Next &raquo;
+                </a>
+            </div>
+        </div>
+    </div>
+</div>

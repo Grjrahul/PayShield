@@ -1,0 +1,65 @@
+﻿@using PayShield.Models.DTOs
+@using PayShield.Models.Enums
+@model TransactionDetailDto
+
+@{
+    ViewData["Title"] = $"Audit — {Model.TransactionRef}";
+    var badgeClass = Model.Status switch
+    {
+        TransactionStatus.Success => "bg-success",
+        TransactionStatus.Flagged => "bg-warning text-dark",
+        TransactionStatus.Blocked => "bg-danger",
+        _ => "bg-secondary"
+    };
+    var barClass = Model.RiskScore >= 80 ? "bg-danger" : Model.RiskScore >= 50 ? "bg-warning" : "bg-success";
+}
+
+<div class="container py-4" style="max-width: 850px;">
+    <div class="mb-3">
+        <a asp-action="Index" class="btn btn-sm btn-outline-secondary">&larr; Back to Dashboard</a>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+            <div>
+                <small class="text-muted d-block">Transaction Reference</small>
+                <h4 class="font-monospace fw-bold mb-0">@Model.TransactionRef</h4>
+            </div>
+            <span class="badge @badgeClass fs-6 px-3 py-2">@Model.Status</span>
+        </div>
+
+        <div class="card-body p-4">
+            <div class="mb-4 p-3 bg-light rounded">
+                <div class="d-flex justify-content-between mb-1">
+                    <span class="fw-semibold">Fraud Risk Score</span>
+                    <span class="fw-bold">@Model.RiskScore / 100</span>
+                </div>
+                <div class="progress mb-2" style="height: 10px;">
+                    <div class="progress-bar @barClass" role="progressbar" style="width: @Model.RiskScore%"></div>
+                </div>
+                <small class="text-muted">
+                    <strong>Engine Remarks:</strong> @(string.IsNullOrWhiteSpace(Model.Remarks) ? "Clean transaction — no risk rules triggered." : Model.Remarks)
+                </small>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <div class="border rounded p-3 h-100">
+                        <h6 class="text-muted text-uppercase small fw-bold mb-3">Payment Summary</h6>
+                        <p class="mb-2"><strong>Amount:</strong> ₹@Model.Amount.ToString("N2")</p>
+                        <p class="mb-2"><strong>Payment Mode:</strong> @Model.PaymentMode</p>
+                        <p class="mb-0"><strong>Timestamp (UTC):</strong> @Model.CreatedAt.ToString("dd MMM yyyy, HH:mm:ss")</p>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="border rounded p-3 h-100">
+                        <h6 class="text-muted text-uppercase small fw-bold mb-3">Wallet &amp; Merchant</h6>
+                        <p class="mb-2"><strong>Wallet:</strong> <span class="font-monospace">@Model.WalletNumber</span> (@Model.HolderName)</p>
+                        <p class="mb-2"><strong>Merchant:</strong> @Model.MerchantName</p>
+                        <p class="mb-0"><strong>Merchant Risk Tier:</strong> @Model.MerchantRiskTier</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

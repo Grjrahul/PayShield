@@ -1,0 +1,79 @@
+﻿@using PayShield.Models.DTOs
+@using PayShield.Models.Entities
+@using PayShield.Models.Enums
+@model CreatePaymentRequestDto
+
+@{
+    ViewData["Title"] = "Simulate New Payment";
+    var wallets = ViewBag.Wallets as IReadOnlyList<CustomerWallet> ?? [];
+    var merchants = ViewBag.Merchants as IReadOnlyList<Merchant> ?? [];
+}
+
+<div class="container py-4" style="max-width: 680px;">
+    <div class="mb-3">
+        <a asp-action="Index" class="btn btn-sm btn-outline-secondary">&larr; Back to Dashboard</a>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-3">
+            <h4 class="fw-bold mb-0">Simulate Live Payment</h4>
+            <small class="text-muted">Transactions are evaluated in real time by the PayShield Fraud Risk Engine</small>
+        </div>
+
+        <div class="card-body p-4">
+            <form asp-action="Create" method="post">
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+
+                <div class="mb-3">
+                    <label asp-for="CustomerWalletId" class="form-label fw-semibold">Source Customer Wallet</label>
+                    <select asp-for="CustomerWalletId" class="form-select" required>
+                        <option value="">-- Select Active Wallet --</option>
+                        @foreach (var w in wallets)
+                        {
+                            <option value="@w.Id">@w.WalletNumber — Balance: ₹@w.Balance.ToString("N2") (Limit: ₹@w.DailyLimit.ToString("N0"))</option>
+                        }
+                    </select>
+                    <span asp-validation-for="CustomerWalletId" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="MerchantId" class="form-label fw-semibold">Destination Merchant</label>
+                    <select asp-for="MerchantId" class="form-select" required>
+                        <option value="">-- Select Active Merchant --</option>
+                        @foreach (var m in merchants)
+                        {
+                            <option value="@m.Id">@m.Name (Risk Tier: @m.RiskTier)</option>
+                        }
+                    </select>
+                    <span asp-validation-for="MerchantId" class="text-danger small"></span>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label asp-for="Amount" class="form-label fw-semibold">Amount (INR)</label>
+                        <input asp-for="Amount" type="number" step="0.01" min="1" class="form-control" placeholder="e.g. 5000" required />
+                        <span asp-validation-for="Amount" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="PaymentMode" class="form-label fw-semibold">Payment Mode</label>
+                        <select asp-for="PaymentMode" asp-items="Html.GetEnumSelectList<PaymentMode>()" class="form-select"></select>
+                        <span asp-validation-for="PaymentMode" class="text-danger small"></span>
+                    </div>
+                </div>
+
+                <div class="alert alert-light border small text-muted mb-4">
+                    <strong>Fraud Scoring Rules:</strong> Score &ge; 80 = <strong>Auto-Blocked</strong> (no funds deducted) | 50–79 = <strong>Flagged</strong> | &lt; 50 = <strong>Success</strong>.
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary px-4 fw-semibold">Process Payment</button>
+                    <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
