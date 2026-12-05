@@ -1,0 +1,18 @@
+﻿@{
+    ViewData["Title"] = "Access Denied";
+}
+
+<div class="container py-5" style="max-width: 560px;">
+    <div class="ps-card p-5 text-center">
+        <div class="rounded-circle bg-danger bg-opacity-10 text-danger d-inline-flex align-items-center justify-content-center mb-3" style="width: 68px; height: 68px;">
+            <i class="bi bi-shield-lock-fill fs-2"></i>
+        </div>
+        <h3 class="fw-bold mb-2">Manager Privileges Required</h3>
+        <p class="text-muted mb-4">
+            Your current role (<strong>Employee</strong>) does not have authorization to override or approve Flagged/Blocked transactions.
+        </p>
+        <a asp-controller="Transactions" asp-action="Index" class="btn btn-dark rounded-pill px-4">
+            <i class="bi bi-arrow-left me-1"></i> Return to Dashboard
+        </a>
+    </div>
+</div>

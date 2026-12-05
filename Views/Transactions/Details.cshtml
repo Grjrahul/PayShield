@@ -23,8 +23,17 @@
         <span class="text-muted small font-mono">AUDIT RECORD #@Model.Id</span>
     </div>
 
+    @if (TempData["PaymentAlert"] is string alertMessage)
+    {
+        var alertStatus = TempData["PaymentStatus"]?.ToString();
+        var alertClass = alertStatus == "Success" ? "alert-success border-success" : "alert-danger border-danger";
+        <div class="alert @alertClass border-start border-4 shadow-sm alert-dismissible fade show mb-4" role="alert">
+            <strong>@alertMessage</strong>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
     <div class="ps-card overflow-hidden">
-        <!-- Dark Header Banner -->
         <div class="p-4 text-white" style="background: linear-gradient(135deg, #0b1120 0%, #1e293b 100%);">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
                 <div>
@@ -39,7 +48,6 @@
         </div>
 
         <div class="p-4">
-            <!-- Risk Score Gauge & Engine Remarks -->
             <div class="row align-items-center g-4 p-3 rounded-4 bg-light border mb-4">
                 <div class="col-auto">
                     <div class="position-relative d-inline-flex align-items-center justify-content-center" style="width: 104px; height: 104px;">
@@ -64,7 +72,39 @@
                 </div>
             </div>
 
-            <!-- Two-Column Details -->
+            <!-- Role-Based Action Banner for Flagged / Blocked Transactions -->
+            @if (Model.Status == TransactionStatus.Flagged || Model.Status == TransactionStatus.Blocked)
+            {
+                <div class="p-3 rounded-4 border border-warning bg-warning bg-opacity-10 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+                    <div>
+                        <div class="fw-bold text-dark">
+                            <i class="bi bi-shield-exclamation text-warning me-1"></i>
+                            @(Model.Status == TransactionStatus.Blocked ? "Auto-Blocked Transaction Override" : "Flagged Transaction Review")
+                        </div>
+                        <small class="text-muted">
+                            @(User.IsInRole("Manager")
+                                ? "As Manager, you can manually verify and approve this transaction."
+                                : "Restricted: Only a Risk Operations Manager can approve Flagged or Blocked transactions.")
+                        </small>
+                    </div>
+
+                    @if (User.IsInRole("Manager"))
+                    {
+                        <form asp-action="Approve" asp-route-id="@Model.Id" method="post" class="m-0">
+                            <button type="submit" class="btn btn-success fw-semibold px-4 rounded-pill">
+                                <i class="bi bi-check-circle-fill me-1"></i> Approve &amp; Release Payment
+                            </button>
+                        </form>
+                    }
+                    else
+                    {
+                        <span class="badge bg-secondary px-3 py-2">
+                            <i class="bi bi-lock-fill me-1"></i> Manager Approval Required
+                        </span>
+                    }
+                </div>
+            }
+
             <div class="row g-4">
                 <div class="col-md-6">
                     <div class="border rounded-4 p-3 h-100">

@@ -11,6 +11,7 @@ public class AppDbContext : DbContext
 
     public DbSet<CustomerWallet> CustomerWallets => Set<CustomerWallet>();
     public DbSet<Merchant> Merchants => Set<Merchant>();
+    public DbSet<AppUser> Users { get; set; } = null!;
     public DbSet<PaymentTransaction> PaymentTransactions => Set<PaymentTransaction>();
 
 

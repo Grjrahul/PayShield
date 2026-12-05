@@ -1,3 +1,4 @@
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PayShield.Models.DTOs;
 using PayShield.Models.Enums;
@@ -5,13 +6,18 @@ using PayShield.Services;
 
 namespace PayShield.Controllers;
 
+[Authorize]
 public class TransactionsController : Controller
 {
     private readonly IPaymentService _paymentService;
+    private readonly ITransactionReviewService _reviewService;
 
-    public TransactionsController(IPaymentService paymentService)
+    public TransactionsController(
+        IPaymentService paymentService,
+        ITransactionReviewService reviewService)
     {
         _paymentService = paymentService;
+        _reviewService = reviewService;
     }
 
     // 1. Dashboard Page: GET /Transactions/Index
@@ -24,7 +30,6 @@ public class TransactionsController : Controller
         int pageSize = 25,
         CancellationToken cancellationToken = default)
     {
-        // Page aur PageSize ko safe range mein rakho
         if (page < 1)
             page = 1;
 
@@ -33,11 +38,9 @@ public class TransactionsController : Controller
         else if (pageSize > 100)
             pageSize = 100;
 
-        // Service se dashboard ka saara data ek object mein lo
         var dashboardData = await _paymentService.GetDashboardAsync(
             status, paymentMode, searchRef, page, pageSize, cancellationToken);
 
-        // Total pages ka simple math
         int totalPages = 1;
         if (dashboardData.TotalCount > 0)
         {
@@ -45,7 +48,6 @@ public class TransactionsController : Controller
             totalPages = (int)Math.Ceiling(rawPages);
         }
 
-        // Extra info ViewBag mein rakho
         ViewBag.Metrics = dashboardData.Metrics;
         ViewBag.SelectedStatus = status;
         ViewBag.SelectedPaymentMode = paymentMode;
@@ -55,7 +57,6 @@ public class TransactionsController : Controller
         ViewBag.TotalCount = dashboardData.TotalCount;
         ViewBag.TotalPages = totalPages;
 
-        // Table rows View par bhejo
         return View(dashboardData.Items);
     }
 
@@ -86,17 +87,14 @@ public class TransactionsController : Controller
         CreatePaymentRequestDto request,
         CancellationToken cancellationToken = default)
     {
-        // Basic form validation check
         if (!ModelState.IsValid)
         {
             await LoadDropdownsAsync(cancellationToken);
             return View(request);
         }
 
-        // Payment aur Fraud Risk check chalao
         var result = await _paymentService.ProcessPaymentAsync(request, cancellationToken);
 
-        // Agar balance kam ho ya wallet inactive ho
         if (!result.IsSuccess)
         {
             ModelState.AddModelError(string.Empty, result.Message);
@@ -104,7 +102,6 @@ public class TransactionsController : Controller
             return View(request);
         }
 
-        // Success message save karke Index par redirect karo (PRG Pattern)
         TempData["PaymentAlert"] = result.Message;
         if (result.Status != null)
         {
@@ -114,7 +111,21 @@ public class TransactionsController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-    // Helper: Form ke dropdowns bharne ke liye
+    // 5. Manager-Only Override Action: POST /Transactions/Approve/5
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Manager")]
+    public async Task<IActionResult> Approve(int id, CancellationToken cancellationToken = default)
+    {
+        var managerName = User.Identity?.Name ?? "Manager";
+        var result = await _reviewService.ApproveTransactionAsync(id, managerName, cancellationToken);
+
+        TempData["PaymentAlert"] = result.Message;
+        TempData["PaymentStatus"] = result.IsSuccess ? "Success" : "Blocked";
+
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
     private async Task LoadDropdownsAsync(CancellationToken cancellationToken)
     {
         var lookups = await _paymentService.GetCreateFormLookupsAsync(cancellationToken);

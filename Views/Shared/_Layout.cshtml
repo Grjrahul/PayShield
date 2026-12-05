@@ -22,15 +22,35 @@
                 </a>
 
                 <div class="d-flex align-items-center gap-3 ms-auto">
-                    <span class="ps-live-pill d-none d-sm-inline-flex">
+                    <span class="ps-live-pill d-none d-lg-inline-flex">
                         <span class="ps-pulse-dot"></span> LIVE ENGINE
                     </span>
+
                     <a class="nav-link text-light opacity-75 fw-medium px-2" asp-controller="Transactions" asp-action="Index">
                         <i class="bi bi-grid-1x2 me-1"></i> Dashboard
                     </a>
+
                     <a class="btn btn-ps-primary btn-sm px-3 py-2" asp-controller="Transactions" asp-action="Create">
                         <i class="bi bi-lightning-charge-fill me-1"></i> Simulate Payment
                     </a>
+
+                    @if (User.Identity != null && User.Identity.IsAuthenticated)
+                    {
+                        var isManager = User.IsInRole("Manager");
+                        <div class="d-flex align-items-center gap-2 ps-3 border-start border-secondary border-opacity-50">
+                            <div class="text-end d-none d-sm-block">
+                                <div class="text-white small fw-semibold lh-1">@User.Identity.Name</div>
+                                <span class="badge @(isManager ? "bg-warning text-dark" : "bg-info text-dark") mt-1" style="font-size: 0.65rem;">
+                                    @(isManager ? "MANAGER" : "EMPLOYEE")
+                                </span>
+                            </div>
+                            <form asp-controller="Account" asp-action="Logout" method="post" class="m-0">
+                                <button type="submit" class="btn btn-sm btn-outline-light rounded-pill px-3" title="Sign Out">
+                                    <i class="bi bi-box-arrow-right"></i>
+                                </button>
+                            </form>
+                        </div>
+                    }
                 </div>
             </div>
         </nav>
