@@ -20,3 +20,4 @@ public interface IPaymentTransactionRepository
 
     Task AddAsync(PaymentTransaction transaction, CancellationToken cancellationToken = default);
 }
+
